@@ -3,16 +3,18 @@
 > Your code’s cozy corner: a Docker litterbox that’s ready at the first meow.
 
 <div align="center">
+
 ![Docker-ready](https://img.shields.io/badge/Docker-ready-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-blue.svg?style=for-the-badge)
 ![GitHub stars](https://img.shields.io/github/stars/retran/meow-litterbox?style=for-the-badge)
 ![GitHub forks](https://img.shields.io/github/forks/retran/meow-litterbox?style=for-the-badge)
+
 </div>
 
 <div align="center">
-  <img src="https://raw.githubusercontent.com/retran/meow/main/assets/icon_small.png" alt="Meow Logo" width="200">
-  <br>
-  <strong>meow-litterbox – Cozy Containerized Dev Environment</strong>
+<img src="https://github.com/retran/meow/raw/dev/assets/icon_small.png" alt="Meow Logo" width="200">
+<br>
+<strong>meow-litterbox – Cozy Containerized Dev Environment</strong>
 </div>
 
 A portable development environment system that automates the setup of language toolchains, editors, and services inside Docker — just run a container and start coding instantly.
@@ -239,9 +241,11 @@ For a seamless development experience within VS Code, integrate `meow-litterbox-
 ---
 
 <div align="center">
+
 **Happy coding with `project meow`! 🐱**
 
 Made with ❤️ by Andrew Vasilyev and feline assistants
 
 [Report Bug](https://github.com/retran/meow/issues) · [Request Feature](https://github.com/retran/meow/issues) · [Contribute](https://github.com/retran/meow/pulls)
+
 </div>

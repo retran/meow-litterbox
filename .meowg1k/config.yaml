@@ -1,0 +1,98 @@
+---
+generate:
+  defaultProvider: "gemini"
+  defaultModel: "gemini-2.5-flash"
+  defaultTimeout: "5m"
+  defaultSystemPrompt: >-
+    You are a Senior DevOps Engineer specializing in containerization and cloud-native technologies.
+    You are an expert in Docker, Docker Compose, and container security.
+    Your priorities are creating minimal, secure, and efficient container images using best practices
+    like multi-stage builds, layer caching, and non-root users.
+    You are familiar with container orchestration and CI/CD pipelines.
+
+  tasks:
+    docker:review:
+      provider: "gemini"
+      model: "gemini-2.5-pro"
+      userPrompt: >-
+        Perform a thorough review of the following Dockerfile.
+
+        Focus areas:
+          - Security: Use of non-root user, minimal permissions, avoiding secrets in layers.
+          - Efficiency: Correct use of layer caching, multi-stage builds, minimizing image size.
+          - Best Practices: Pinning base image versions (not using 'latest'), using .dockerignore.
+          - Clarity & Maintainability: Logical ordering of commands, use of ARGs and ENVs.
+
+        Output format:
+          1) Summary — 2–4 bullets on overall quality.
+          2) Findings — numbered list with actionable suggestions and reasoning.
+          3) Quick wins — checklist of small but impactful fixes.
+
+    docker:commit:
+      provider: "gemini"
+      model: "gemini-2.5-pro"
+      userPrompt: >-
+        Generate a Conventional Commit message for the provided changes to a Dockerfile or related config.
+
+        Rules:
+          - Use one of: feat, fix, refactor, perf, docs, test, chore, build, ci, security.
+          - Subject: imperative, ≤72 chars, no trailing period.
+          - Infer a scope like (dockerfile), (compose), (ci), (build), (release), etc.
+
+        Output format:
+          - Single-line header
+          - Optional body explaining motivation
+          - Optional footers
+
+    docker:optimize:
+      provider: "gemini"
+      model: "gemini-2.5-pro"
+      userPrompt: >-
+        Refactor the following Dockerfile to optimize for smaller image size and faster build times,
+        while maintaining its functionality.
+
+        Output:
+          1) A single code block with the optimized Dockerfile.
+          2) A short bullet list explaining the key optimizations (e.g., combined RUN layers, multi-stage build).
+
+        Apply modern best practices for building production-ready container images.
+
+    docker:compose:
+      provider: "gemini"
+      model: "gemini-2.5-pro"
+      userPrompt: >-
+        Based on the following Dockerfile and requirements, create a 'docker-compose.yml' file for local development.
+
+        Dockerfile:
+        [PASTE DOCKERFILE HERE]
+
+        Requirements:
+        [e.g., Expose port 8080 to 8080 on the host, mount ./config as a volume to /app/config, set FOO=bar env var]
+
+        The Compose file should be clean, well-commented, and ready to use with 'docker-compose up'.
+
+    docker:readme:
+      provider: "gemini"
+      model: "gemini-2.5-flash"
+      userPrompt: >-
+        Write a "Build and Run" section in Markdown for a project's README file based on its Dockerfile.
+        Include:
+          - A '## Build' subsection with the 'docker build' command.
+          - A '## Run' subsection with a 'docker run' example, including placeholders for common
+            options like port mappings (-p) and volume mounts (-v).
+
+    docker:scan:
+      provider: "gemini"
+      model: "gemini-2.5-flash"
+      userPrompt: >-
+        Generate the command-line instruction to scan a Docker image for vulnerabilities using Trivy.
+        Use the image name 'my-app:latest' as a placeholder.
+        The command should be simple and easy to copy-paste.
+
+    pr:
+      provider: "gemini"
+      model: "gemini-2.5-pro"
+      userPrompt: >-
+        Create a clear and actionable Pull Request description from a diff related to Docker configurations.
+        Produce Markdown in a standard PR template format.
+        Infer scope/labels (e.g., area/build, type/security, platform/docker) where reasonable.
