@@ -1,0 +1,20 @@
+# /etc/ssh/sshd_config
+
+Port 22
+PermitRootLogin no
+PubkeyAuthentication yes
+AuthorizedKeysFile .ssh/authorized_keys
+PasswordAuthentication no
+ChallengeResponseAuthentication no
+AllowUsers meow
+StrictModes yes
+MaxAuthTries 3
+MaxSessions 10
+PermitEmptyPasswords no
+LogLevel VERBOSE
+AllowTcpForwarding yes
+X11Forwarding no
+PermitTunnel no
+PrintMotd yes
+ClientAliveInterval 60
+ClientAliveCountMax 3

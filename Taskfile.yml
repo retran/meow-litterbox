@@ -1,0 +1,161 @@
+version: '3'
+
+vars:
+  ORG: retran
+  MEOW_REPO_URL: https://github.com/retran/meow.git
+  MEOW_REPO_BRANCH: dev
+  MEOW_REPO_DIR: build/meow-repo
+  GIT_CONFIG_HTTPS: '-c url."https://github.com/".insteadOf=git@github.com:'
+  PLATFORMS: "linux/amd64,linux/arm64"
+  PUBLISH_BUILDER: publish-builder
+  DOCKER_TAG:
+    sh: |
+      if git rev-parse --git-dir >/dev/null 2>&1 && git rev-parse HEAD >/dev/null 2>&1; then
+        GIT_TAG=$(git describe --tags --exact-match 2>/dev/null)
+        if [ -n "$GIT_TAG" ]; then
+          echo "${GIT_TAG#v}"
+        else
+          BRANCH_NAME=$(git rev-parse --abbrev-ref HEAD | tr '/' '-')
+          COMMIT_HASH=$(git rev-parse --short HEAD)
+          echo "$BRANCH_NAME-$COMMIT_HASH"
+        fi
+      else
+        echo "wip"
+      fi
+
+tasks:
+  default:
+    cmds:
+      - task --list
+
+  setup:builder:
+    desc: Ensures the multi-platform builder exists only when publishing
+    run: once
+    cmds:
+      - |
+        if [ "$PUBLISH" = "true" ]; then
+          echo "Ensuring builder for publishing ('{{.PUBLISH_BUILDER}}') exists..."
+          docker buildx inspect {{.PUBLISH_BUILDER}} >/dev/null 2>&1 || docker buildx create --name {{.PUBLISH_BUILDER}} --driver docker-container --use
+        else
+          echo "Using default builder for local development. No setup needed."
+        fi
+
+  prepare:meow-repo:
+    desc: Clean up and clone the meow repository and its submodules using HTTPS
+    run: once
+    cmds:
+      - |
+        rm -rf {{.MEOW_REPO_DIR}}
+        git {{.GIT_CONFIG_HTTPS}} clone --recurse-submodules --depth 1 --branch {{.MEOW_REPO_BRANCH}} {{.MEOW_REPO_URL}} {{.MEOW_REPO_DIR}}
+        find {{.MEOW_REPO_DIR}} -type d -name ".git" -exec rm -rf {} +
+        find {{.MEOW_REPO_DIR}} -type f -name ".gitmodules" -delete
+
+  build:base:
+    desc: Build alpine-glibc image
+    run: once
+    deps: [setup:builder]
+    vars:
+      IMAGE_REPO: alpine-glibc
+      DOCKERFILE: base/alpine-glibc.Dockerfile
+    cmds:
+      - task: _docker_build_and_tag
+        vars:
+          IMAGE_REPO: '{{.IMAGE_REPO}}'
+          DOCKERFILE: '{{.DOCKERFILE}}'
+
+  build:essential:
+    desc: Build meow-litterbox-essential image
+    run: once
+    deps: [build:base, prepare:meow-repo]
+    vars:
+      IMAGE_REPO: meow-litterbox-essential
+      DOCKERFILE: base/essential.Dockerfile
+    cmds:
+      - task: _docker_build_and_tag
+        vars:
+          IMAGE_REPO: '{{.IMAGE_REPO}}'
+          DOCKERFILE: '{{.DOCKERFILE}}'
+
+  build:go:
+    desc: Build meow-litterbox-go image
+    run: once
+    deps: [build:essential]
+    vars:
+      IMAGE_REPO: meow-litterbox-go
+      DOCKERFILE: go/go.Dockerfile
+    cmds:
+      - task: _docker_build_and_tag
+        vars:
+          IMAGE_REPO: '{{.IMAGE_REPO}}'
+          DOCKERFILE: '{{.DOCKERFILE}}'
+
+  build:go-neovim:
+    desc: Build meow-litterbox-go-neovim image
+    run: once
+    deps: [build:go]
+    vars:
+      IMAGE_REPO: meow-litterbox-go-neovim
+      DOCKERFILE: go/go-neovim.Dockerfile
+    cmds:
+      - task: _docker_build_and_tag
+        vars:
+          IMAGE_REPO: '{{.IMAGE_REPO}}'
+          DOCKERFILE: '{{.DOCKERFILE}}'
+
+  build:all:
+    desc: Build all images in order
+    run: once
+    deps: [build:go-neovim]
+
+  _docker_build_and_tag:
+    internal: true
+    cmds:
+      - |
+        GREEN='\033[0;32m'; YELLOW='\033[0;33m'; BLUE='\033[0;34m'; RED='\033[0;31m'; NC='\033[0m'
+
+        echo -e "\n${YELLOW}>>> Starting build process for image: ${BLUE}{{.IMAGE_REPO}}${NC}"
+
+        if [ -z "{{.IMAGE_REPO}}" ] || [ -z "{{.DOCKERFILE}}" ]; then
+          echo -e "${RED}ERROR: IMAGE_REPO or DOCKERFILE variable is not set. Aborting.${NC}"
+          exit 1
+        fi
+
+        IMAGE_NAME="{{.ORG}}/{{.IMAGE_REPO}}"
+        PRIMARY_TAG="{{.DOCKER_TAG}}"
+        ALL_TAGS=("$PRIMARY_TAG")
+
+        if git rev-parse --git-dir >/dev/null 2>&1 && git rev-parse HEAD >/dev/null 2>&1; then
+          GIT_TAG=$(git describe --tags --exact-match 2>/dev/null)
+          if [ -n "$GIT_TAG" ]; then
+              echo -e "${YELLOW}Release build for git tag: ${BLUE}$GIT_TAG${NC}. Preparing release tags..."
+              ALL_TAGS[0]="${GIT_TAG#v}"
+              ALL_TAGS+=("$(echo "${ALL_TAGS[0]}" | cut -d. -f1,2)")
+              ALL_TAGS+=("latest")
+          else
+              echo -e "${YELLOW}Development build from branch. Preparing dev tags...${NC}"
+              BRANCH_NAME=$(git rev-parse --abbrev-ref HEAD | tr '/' '-')
+              ALL_TAGS+=("$BRANCH_NAME-latest")
+          fi
+        else
+            echo -e "${YELLOW}Not a git repository. Using primary tag '${PRIMARY_TAG}' only.${NC}"
+        fi
+
+        BUILD_TAG_ARGS=""
+        for TAG in "${ALL_TAGS[@]}"; do
+            BUILD_TAG_ARGS="$BUILD_TAG_ARGS --tag $IMAGE_NAME:$TAG"
+        done
+
+        echo -e "${GREEN}Final tags to build for {{.IMAGE_REPO}}: ${BLUE}${ALL_TAGS[*]}${NC}"
+
+        echo -e "${YELLOW}Executing docker buildx...${NC}"
+        if [ "$PUBLISH" != "true" ]; then
+          docker buildx build $BUILD_TAG_ARGS \
+            --build-arg BASE_IMAGE_TAG={{.DOCKER_TAG}} \
+            --file {{.DOCKERFILE}} . --load
+        else
+          docker buildx build $BUILD_TAG_ARGS \
+            --build-arg BASE_IMAGE_TAG={{.DOCKER_TAG}} \
+            --builder {{.PUBLISH_BUILDER}} --platform {{.PLATFORMS}} --file {{.DOCKERFILE}} . --push
+        fi
+
+        echo -e "${GREEN}<<< Build process for image ${BLUE}{{.IMAGE_REPO}}${GREEN} completed successfully!${NC}"
